@@ -19,7 +19,11 @@ npm run seed                # data demo (opsional)
 npm run start:dev
 ```
 
-API berjalan di `http://localhost:3000/api`. Login demo setelah seed: `zahira@vibr.app` / `Password123`.
+API berjalan di `http://localhost:<PORT>/api` (`PORT` dari `.env`; di `.env.example` nilainya `3000`). Semua endpoint
+ada di bawah prefix `/api`. Login demo setelah seed: `zahira@vibr.app` / `Password123`.
+
+Cara mencoba endpoint di Postman, langkah demi langkah: [docs/PANDUAN-PRAKTIK.md](docs/PANDUAN-PRAKTIK.md).
+Referensi semua endpoint: [docs/API.md](docs/API.md).
 
 Jika port 5432 sudah terpakai, ubah `DB_PORT` di `.env` (mis. `5433`); Docker dan aplikasi memakai nilai yang sama.
 

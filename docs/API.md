@@ -2,6 +2,9 @@
 
 Semua endpoint, lengkap dengan contoh body, bisa langsung ditempel ke Postman.
 
+> Baru mulai? Ikuti dulu [PANDUAN-PRAKTIK.md](PANDUAN-PRAKTIK.md): langkah demi langkah dari login sampai posting
+> tayang, lengkap dengan contoh respons dan cara mengatasi error. Dokumen ini adalah referensi seluruh endpoint.
+
 ## Persiapan
 
 1. Jalankan database dan API:
@@ -473,6 +476,96 @@ Hanya log milik user yang login.
 
 ---
 
+## 18. Admin (butuh role `admin`)
+
+Login admin pertama: `admin@vibr.app` / `AdminPass123` (hasil `npm run seed`). Ganti password segera.
+Semua endpoint berikut memerlukan JWT dari user ber-`role: "admin"` — kalau role=`user`, response `403`.
+Prefix: `{{baseUrl}}/admin/…`.
+
+### 18.1 AI Models — `/admin/ai-models`
+
+| Method | Path | Catatan |
+|---|---|---|
+| GET  | `/`       | Daftar semua model (urut useCase, lalu displayName) |
+| GET  | `/:id`    | Detail satu model |
+| POST | `/`       | Tambah model baru. `isDefault: true` otomatis un-set default lain pada useCase sama |
+| PATCH| `/:id`    | Partial update |
+| DELETE| `/:id`   | Soft delete |
+
+Body `POST /`:
+```json
+{
+  "modelId": "sdxl-turbo",
+  "displayName": "SDXL Turbo",
+  "provider": "replicate",
+  "useCase": "image_generation",
+  "costPer1k": "0.012",
+  "monthlyCapUsd": "250.00",
+  "isEnabled": true,
+  "isDefault": false,
+  "notes": "Fallback cepat untuk variant image."
+}
+```
+
+### 18.2 Platform Credentials — `/admin/platform-credentials`
+
+API key per platform (shared pool), BUKAN token user. `secretRef` adalah pointer ke vault — nilai asli di luar DB.
+
+| Method | Path | Catatan |
+|---|---|---|
+| GET  | `/`             | List |
+| GET  | `/:id`          | Detail |
+| POST | `/`             | Tambah credential baru |
+| PATCH| `/:id`          | Partial update |
+| POST | `/:id/rotate`   | Rotate secret: update `secretRef` + set `lastRotatedAt=now()` |
+| DELETE| `/:id`         | Soft delete |
+
+Body `POST /:id/rotate`:
+```json
+{ "secretRef": "vault://platform/ig/prod-v2", "expiresAt": "2027-06-01T00:00:00Z" }
+```
+
+### 18.3 Content Rules — `/admin/content-rules`
+
+CRUD standard. Field: `name`, `type` (`keyword` | `regex` | `ai_toxicity` | `ai_sentiment`),
+`patterns` (array), `threshold` (0..1), `action` (`warn`|`block`|`review`), `state` (`draft`|`active`|`disabled`), `priority` (0..10000).
+
+### 18.4 Alert Rules — `/admin/alert-rules`
+
+CRUD standard. Field: `event`, `condition`, `debounceMinutes`, `priority` (`low`|`medium`|`high`|`critical`), `channel` (`email`|`slack`|`webhook`|`inapp`), `target`, `recipients` (array UUID admin), `state`.
+
+### 18.5 Feature Flags — `/admin/feature-flags`
+
+| Method | Path | Catatan |
+|---|---|---|
+| GET  | `/`           | List |
+| GET  | `/:id`        | Detail |
+| POST | `/`           | Tambah flag. `key`: huruf kecil + underscore |
+| PATCH| `/:id`        | Partial update |
+| POST | `/:id/kill`   | Kill switch: paksa `state=off`, biarkan rolloutPercent & audience |
+| DELETE| `/:id`       | Soft delete |
+
+### 18.6 System Settings — `/admin/system-settings`
+
+Key/value jsonb untuk konfigurasi global (`maintenance_mode`, `backup.schedule`, `storage.quota_gb`, dst).
+
+| Method | Path | Catatan |
+|---|---|---|
+| GET  | `/`           | List semua setting |
+| GET  | `/:key`       | Ambil by key |
+| PUT  | `/`           | Upsert (`{ "key": "...", "value": ..., "description": "..." }`) |
+| DELETE| `/:key`      | Soft delete |
+
+Body `PUT /` (contoh toggle maintenance):
+```json
+{
+  "key": "maintenance_mode",
+  "value": { "enabled": true, "message": "Upgrade jam 03:00 WIB" }
+}
+```
+
+---
+
 ## Contoh tes negatif
 
 | Skenario | Request | Hasil |
@@ -486,3 +579,6 @@ Hanya log milik user yang login.
 | Edit setelah tayang | `PATCH /schedules/{{scheduleId}}` setelah publish | `409` |
 | Folder kembar | `POST .../folders` dengan nama yang sama | `409` |
 | Gambar > 10 MB | `POST .../media` dengan `"size": 20000000` | `400` |
+| User biasa akses admin | `GET /admin/ai-models` pakai token user biasa | `403` |
+| Admin tanpa token | `GET /admin/ai-models` tanpa Authorization | `401` |
+| Flag key invalid | `POST /admin/feature-flags` dengan `"key": "AI_V"` (huruf besar) | `400` |

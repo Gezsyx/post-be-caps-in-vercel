@@ -4,13 +4,16 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
+import { OAuth2Client } from 'google-auth-library';
 import { Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity.js';
+import { GoogleLoginDto } from '../users/dto/google-login.dto.js';
 import { UserStatus } from '../common/enums.js';
 import { hashPassword, sha256, verifyPassword } from '../common/utils/password.js';
 import { ForgotPasswordDto, LoginDto, RegisterDto, ResetPasswordDto } from './dto/auth.dto.js';
@@ -19,6 +22,8 @@ const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
+  private readonly googleClient = new OAuth2Client();
+
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
@@ -34,11 +39,16 @@ export class AuthService {
       email: user.email,
       avatarUrl: user.avatarUrl,
       status: user.status,
+      role: user.role,
     };
   }
 
   private async issueToken(user: User) {
-    const accessToken = await this.jwtService.signAsync({ sub: user.id, email: user.email });
+    const accessToken = await this.jwtService.signAsync({
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    });
     return { accessToken, user: this.toProfile(user) };
   }
 
@@ -78,6 +88,62 @@ export class AuthService {
     user.lastLogin = new Date();
     await this.userRepository.update(user.id, { lastLogin: user.lastLogin });
     return await this.issueToken(user);
+  }
+
+  // Login / daftar otomatis lewat Google. App mengirim ID token hasil Google Sign-In;
+  // di sini token diverifikasi ke Google, lalu user dicari/dibuat dan JWT Vibr diterbitkan.
+  async googleLogin(dto: GoogleLoginDto) {
+    const clientId = this.configService.get<string>('GOOGLE_CLIENT_ID');
+    if (!clientId) {
+      throw new ServiceUnavailableException('Login Google belum dikonfigurasi');
+    }
+
+    let payload;
+    try {
+      const ticket = await this.googleClient.verifyIdToken({
+        idToken: dto.idToken,
+        audience: clientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Token Google tidak valid');
+    }
+    if (!payload?.sub || !payload.email || !payload.email_verified) {
+      throw new UnauthorizedException('Akun Google tidak valid');
+    }
+
+    const email = payload.email.toLowerCase();
+    // withDeleted: akun yang sudah dihapus tidak boleh hidup lagi / dibuat ulang (email unique)
+    let user = await this.userRepository.findOne({
+      where: [{ googleId: payload.sub }, { email }],
+      withDeleted: true,
+    });
+
+    const isNewUser = !user;
+    if (!user) {
+      user = await this.userRepository.save(
+        this.userRepository.create({
+          name: (payload.name ?? email.split('@')[0]).slice(0, 100),
+          email,
+          googleId: payload.sub,
+          authProvider: 'google',
+          avatarUrl: payload.picture ?? null,
+        }),
+      );
+    } else {
+      if (user.deletedAt || user.status !== UserStatus.ACTIVE) {
+        throw new ForbiddenException('Akun tidak aktif');
+      }
+      // akun lama (email/password) dengan email sama: tautkan ke akun Google ini
+      if (!user.googleId) {
+        await this.userRepository.update(user.id, { googleId: payload.sub });
+        user.googleId = payload.sub;
+      }
+    }
+
+    user.lastLogin = new Date();
+    await this.userRepository.update(user.id, { lastLogin: user.lastLogin });
+    return { ...(await this.issueToken(user)), isNewUser };
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {

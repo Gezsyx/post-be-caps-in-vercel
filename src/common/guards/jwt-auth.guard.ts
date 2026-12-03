@@ -7,10 +7,12 @@ import {
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { UserRole } from '../enums.js';
 
 interface JwtPayload {
   sub: string;
   email: string;
+  role?: UserRole;
 }
 
 // Dipasang global (APP_GUARD di AuthModule): semua route butuh header
@@ -39,7 +41,11 @@ export class JwtAuthGuard implements CanActivate {
 
     try {
       const payload = await this.jwtService.verifyAsync<JwtPayload>(token);
-      request.user = { id: payload.sub, email: payload.email };
+      request.user = {
+        id: payload.sub,
+        email: payload.email,
+        role: payload.role ?? UserRole.USER,
+      };
     } catch {
       throw new UnauthorizedException('Token tidak valid atau sudah kedaluwarsa');
     }

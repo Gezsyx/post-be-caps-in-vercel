@@ -1,7 +1,7 @@
 import { Column, Entity, OneToMany } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { AppBaseEntity } from '../../common/entities/base.entity.js';
-import { UserStatus } from '../../common/enums.js';
+import { UserStatus, UserRole } from '../../common/enums.js';
 import { Brand } from '../../brands/entities/brand.entity.js';
 import { CanvaAccount } from '../../canva-accounts/entities/canva-account.entity.js';
 import { Notification } from '../../notifications/entities/notification.entity.js';
@@ -18,7 +18,7 @@ export class User extends AppBaseEntity {
   email: string;
 
   // select:false -> hash tidak ikut terbawa di query biasa / response
-  @Column({ name: 'password_hash', type: 'varchar', length: 255, select: false })
+  @Column({ name: 'password_hash', type: 'varchar', length: 255, select: false, nullable: true })
   passwordHash: string;
 
   @Column({ name: 'avatar_url', type: 'text', nullable: true })
@@ -26,6 +26,10 @@ export class User extends AppBaseEntity {
 
   @Column({ type: 'enum', enum: UserStatus, default: UserStatus.ACTIVE })
   status: UserStatus;
+
+  // Akses ke /admin/* dan dashboard admin ditentukan oleh kolom ini. Default user biasa.
+  @Column({ type: 'enum', enum: UserRole, default: UserRole.USER })
+  role: UserRole;
 
   @Column({ name: 'last_login', type: 'timestamptz', nullable: true })
   lastLogin: Date | null;
@@ -49,4 +53,11 @@ export class User extends AppBaseEntity {
 
   @OneToMany(() => ActivityLog, (log) => log.user)
   activityLogs: Relation<ActivityLog[]>;
+
+  @Column({name:"google_id", type:"varchar", length:255, nullable:true, unique:true})
+  googleId: string | null;
+
+  @Column({name:"auth_provider", type:"varchar", length:50, default:"local"})
+  authProvider: string | null;
+
 }

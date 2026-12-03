@@ -20,21 +20,35 @@ import { CommentLabel } from '../comments/entities/comment-label.entity.js';
 import { CommentReply } from '../comments/entities/comment-reply.entity.js';
 import { Notification } from '../notifications/entities/notification.entity.js';
 import { ActivityLog } from '../activity-logs/entities/activity-log.entity.js';
+import { AiModelEntity } from '../admin/ai-models/entities/ai-model.entity.js';
+import { PlatformCredential } from '../admin/platform-credentials/entities/platform-credential.entity.js';
+import { ContentRule } from '../admin/content-rules/entities/content-rule.entity.js';
+import { AlertRule } from '../admin/alert-rules/entities/alert-rule.entity.js';
+import { FeatureFlag } from '../admin/feature-flags/entities/feature-flag.entity.js';
+import { SystemSetting } from '../admin/system-settings/entities/system-setting.entity.js';
 import { hashPassword } from '../common/utils/password.js';
 import {
   AiJobStatus,
   AiJobType,
+  AlertChannel,
   CommentLabelType,
+  ContentRuleAction,
+  FeatureFlagState,
   MediaOrigin,
   OAuthProvider,
   Platform,
+  PlatformCredentialEnv,
   PostScheduleStatus,
   PostType,
+  RuleState,
+  UserRole,
 } from '../common/enums.js';
 import { addDays, toDateString } from '../common/utils/date.js';
 
 const DEMO_EMAIL = 'zahira@vibr.app';
 const DEMO_PASSWORD = 'Password123'; // hanya untuk data demo lokal
+const ADMIN_EMAIL = 'admin@vibr.app';
+const ADMIN_PASSWORD = 'AdminPass123'; // GANTI segera setelah first login
 
 // pseudo-random deterministik supaya angka demo selalu sama
 function rng(seed: number) {
@@ -57,13 +71,17 @@ async function main() {
       User, Brand, SocialAccount, CanvaAccount, OauthToken, MediaAsset, Folder, GeneratedCaption,
       AiJob, PostSchedule, PostScheduleMedia, PublishedPost, AnalyticsSnapshot, Comment,
       CommentLabel, CommentReply, Notification, ActivityLog,
+      AiModelEntity, PlatformCredential, ContentRule, AlertRule, FeatureFlag, SystemSetting,
     ],
     synchronize: true,
   });
   await dataSource.initialize();
 
+  // Admin diseed terpisah supaya aman di-rerun walau data demo sudah ada.
+  await seedAdmin(dataSource);
+
   if (await dataSource.getRepository(User).existsBy({ email: DEMO_EMAIL })) {
-    console.log(`Seed dilewati: ${DEMO_EMAIL} sudah ada.`);
+    console.log(`Seed demo dilewati: ${DEMO_EMAIL} sudah ada.`);
     await dataSource.destroy();
     return;
   }
@@ -304,6 +322,146 @@ async function main() {
 
   console.log(`Seed selesai. Login: ${DEMO_EMAIL} / ${DEMO_PASSWORD}`);
   await dataSource.destroy();
+}
+
+// Admin user pertama + beberapa baris contoh di setiap tabel admin. Idempoten: cek email dulu.
+async function seedAdmin(dataSource: DataSource) {
+  const userRepo = dataSource.getRepository(User);
+  let admin = await userRepo.findOne({ where: { email: ADMIN_EMAIL } });
+  if (admin) {
+    console.log(`Admin sudah ada: ${ADMIN_EMAIL} (lewati seeding admin)`);
+    return;
+  }
+
+  admin = await userRepo.save(
+    userRepo.create({
+      name: 'VIBR Admin',
+      email: ADMIN_EMAIL,
+      passwordHash: await hashPassword(ADMIN_PASSWORD),
+      role: UserRole.ADMIN,
+    }),
+  );
+  const adminId = admin.id;
+
+  await dataSource.getRepository(AiModelEntity).save([
+    {
+      modelId: 'sdxl', displayName: 'Stable Diffusion XL 1.0', provider: 'replicate',
+      useCase: 'image_generation', costPer1k: '0.011', monthlyCapUsd: '500.00',
+      isEnabled: true, isDefault: true, createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      modelId: 'flux-schnell', displayName: 'Flux Schnell', provider: 'replicate',
+      useCase: 'image_generation', costPer1k: '0.003', monthlyCapUsd: '200.00',
+      isEnabled: true, isDefault: false, createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      modelId: 'gpt-4', displayName: 'GPT-4', provider: 'openai',
+      useCase: 'caption', costPer1k: '0.030', monthlyCapUsd: '300.00',
+      isEnabled: true, isDefault: true, createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      modelId: 'claude-haiku', displayName: 'Claude Haiku 5', provider: 'anthropic',
+      useCase: 'sentiment', costPer1k: '0.001', monthlyCapUsd: '100.00',
+      isEnabled: true, isDefault: true, createdBy: adminId, updatedBy: adminId,
+    },
+  ]);
+
+  await dataSource.getRepository(PlatformCredential).save([
+    {
+      platform: Platform.INSTAGRAM, environment: PlatformCredentialEnv.PRODUCTION,
+      label: 'Instagram Graph API — prod', appId: 'ig_app_demo',
+      secretRef: 'vault://platform/ig/prod', scopes: ['publish', 'insights'],
+      isActive: true, createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      platform: Platform.FACEBOOK, environment: PlatformCredentialEnv.PRODUCTION,
+      label: 'Facebook Pages — prod', appId: 'fb_app_demo',
+      secretRef: 'vault://platform/fb/prod', scopes: ['pages_manage_posts'],
+      isActive: true, createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      platform: Platform.THREADS, environment: PlatformCredentialEnv.SANDBOX,
+      label: 'Threads API — sandbox', appId: 'th_app_demo',
+      secretRef: 'vault://platform/th/sandbox', scopes: ['publish'],
+      isActive: false, createdBy: adminId, updatedBy: adminId,
+    },
+  ]);
+
+  await dataSource.getRepository(ContentRule).save([
+    {
+      name: 'Profanity filter', type: 'keyword',
+      patterns: ['damn', 'hell', 'wtf'], action: ContentRuleAction.BLOCK,
+      state: RuleState.ACTIVE, priority: 10,
+      notes: 'Daftar awal — tambah sesuai kebijakan brand.',
+      createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      name: 'Phone number leak', type: 'regex',
+      patterns: ['\\+?\\d{9,}'], action: ContentRuleAction.REVIEW,
+      state: RuleState.ACTIVE, priority: 50,
+      createdBy: adminId, updatedBy: adminId,
+    },
+  ]);
+
+  await dataSource.getRepository(AlertRule).save([
+    {
+      name: 'AI job gagal berulang', event: 'ai_job.failed',
+      condition: 'retry_count >= 2', debounceMinutes: 5, priority: 'high',
+      channel: AlertChannel.SLACK, target: '#ops-alerts',
+      recipients: [adminId], state: RuleState.ACTIVE,
+      createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      name: 'Token akan expired', event: 'token.expiring',
+      condition: 'days_left <= 7', debounceMinutes: 1440, priority: 'medium',
+      channel: AlertChannel.EMAIL, target: ADMIN_EMAIL,
+      recipients: [adminId], state: RuleState.ACTIVE,
+      createdBy: adminId, updatedBy: adminId,
+    },
+  ]);
+
+  await dataSource.getRepository(FeatureFlag).save([
+    {
+      key: 'ai_video_generation', label: 'AI video generation',
+      description: 'Short-form video generation via Runway Gen-3.',
+      state: FeatureFlagState.PARTIAL, rolloutPercent: 10, badge: 'Beta',
+      createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      key: 'threads_scheduling', label: 'Threads native scheduling',
+      state: FeatureFlagState.ON, rolloutPercent: 100,
+      createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      key: 'canva_import_v2', label: 'Canva import v2',
+      description: 'Rebuilt Canva integration with real-time sync.',
+      state: FeatureFlagState.PARTIAL, rolloutPercent: 20, badge: 'Beta',
+      createdBy: adminId, updatedBy: adminId,
+    },
+  ]);
+
+  await dataSource.getRepository(SystemSetting).save([
+    {
+      key: 'maintenance_mode',
+      value: { enabled: false, message: null },
+      description: 'Ketika enabled=true, user login diblok dan banner maintenance muncul.',
+      createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      key: 'backup.schedule',
+      value: { cron: '0 3 * * *', timezone: 'Asia/Jakarta', retainDays: 30 },
+      description: 'Jadwal backup otomatis database + media.',
+      createdBy: adminId, updatedBy: adminId,
+    },
+    {
+      key: 'storage.quota_gb',
+      value: 20,
+      description: 'Kap storage total untuk semua brand sebelum alert dipicu.',
+      createdBy: adminId, updatedBy: adminId,
+    },
+  ]);
+
+  console.log(`Admin seeded: ${ADMIN_EMAIL} / ${ADMIN_PASSWORD} (ganti password segera!)`);
 }
 
 await main();

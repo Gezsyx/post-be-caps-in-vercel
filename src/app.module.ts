@@ -19,6 +19,12 @@ import { CommentsModule } from './comments/comments.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { ActivityLogsModule } from './activity-logs/activity-logs.module.js';
 import { DashboardModule } from './dashboard/dashboard.module.js';
+import { AiModelsModule } from './admin/ai-models/ai-models.module.js';
+import { PlatformCredentialsModule } from './admin/platform-credentials/platform-credentials.module.js';
+import { ContentRulesModule } from './admin/content-rules/content-rules.module.js';
+import { AlertRulesModule } from './admin/alert-rules/alert-rules.module.js';
+import { FeatureFlagsModule } from './admin/feature-flags/feature-flags.module.js';
+import { SystemSettingsModule } from './admin/system-settings/system-settings.module.js';
 
 @Module({
   imports: [
@@ -34,6 +40,8 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
         DB_DATABASE: Joi.string().required(),
         JWT_SECRET: Joi.string().min(32).required(),
         JWT_EXPIRES_IN: Joi.string().default('7d'),
+        // Web Client ID Google (audience untuk verifikasi ID token); kosong = login Google nonaktif
+        GOOGLE_CLIENT_ID: Joi.string().allow('').optional(),
         // basis URL publik object storage; URL media = STORAGE_BASE_URL + storage_key
         STORAGE_BASE_URL: Joi.string().uri().default('http://localhost:3000/files'),
         // job yang mem-publish post terjadwal yang sudah jatuh tempo
@@ -74,6 +82,12 @@ import { DashboardModule } from './dashboard/dashboard.module.js';
     NotificationsModule,
     ActivityLogsModule,
     DashboardModule,
+    AiModelsModule,
+    PlatformCredentialsModule,
+    ContentRulesModule,
+    AlertRulesModule,
+    FeatureFlagsModule,
+    SystemSettingsModule,
   ],
   controllers: [AppController],
 })

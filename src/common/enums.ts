@@ -5,6 +5,43 @@ export enum UserStatus {
   SUSPENDED = 'suspended',
 }
 
+export enum UserRole {
+  USER = 'user',
+  ADMIN = 'admin',
+}
+
+// Lifecycle rule konten moderasi dan rollout feature flag.
+export enum RuleState {
+  DRAFT = 'draft',
+  ACTIVE = 'active',
+  DISABLED = 'disabled',
+}
+
+export enum ContentRuleAction {
+  WARN = 'warn',
+  BLOCK = 'block',
+  REVIEW = 'review',
+}
+
+export enum AlertChannel {
+  EMAIL = 'email',
+  SLACK = 'slack',
+  WEBHOOK = 'webhook',
+  INAPP = 'inapp',
+}
+
+export enum FeatureFlagState {
+  ON = 'on',
+  OFF = 'off',
+  PARTIAL = 'partial',
+}
+
+export enum PlatformCredentialEnv {
+  PRODUCTION = 'production',
+  STAGING = 'staging',
+  SANDBOX = 'sandbox',
+}
+
 // Platform yang bisa dihubungkan ke brand. TikTok dan LinkedIn menyusul.
 export enum Platform {
   FACEBOOK = 'facebook',
