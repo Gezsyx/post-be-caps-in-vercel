@@ -25,6 +25,7 @@ import { ContentRulesModule } from './admin/content-rules/content-rules.module.j
 import { AlertRulesModule } from './admin/alert-rules/alert-rules.module.js';
 import { FeatureFlagsModule } from './admin/feature-flags/feature-flags.module.js';
 import { SystemSettingsModule } from './admin/system-settings/system-settings.module.js';
+import { MonitoringModule } from './admin/monitoring/monitoring.module.js';
 
 @Module({
   imports: [
@@ -88,6 +89,7 @@ import { SystemSettingsModule } from './admin/system-settings/system-settings.mo
     AlertRulesModule,
     FeatureFlagsModule,
     SystemSettingsModule,
+    MonitoringModule,
   ],
   controllers: [AppController],
 })
