@@ -26,6 +26,9 @@ import { AlertRulesModule } from './admin/alert-rules/alert-rules.module.js';
 import { FeatureFlagsModule } from './admin/feature-flags/feature-flags.module.js';
 import { SystemSettingsModule } from './admin/system-settings/system-settings.module.js';
 import { MonitoringModule } from './admin/monitoring/monitoring.module.js';
+import { CanvaModule } from './canva/canva.module.js';
+import { GeminiModule } from './gemini/gemini.module.js';
+import { GeneratorModule } from './generator/generator.module.js';
 
 @Module({
   imports: [
@@ -49,6 +52,17 @@ import { MonitoringModule } from './admin/monitoring/monitoring.module.js';
         SCHEDULER_ENABLED: Joi.boolean().default(true),
         SCHEDULER_INTERVAL_MS: Joi.number().min(1000).default(30000),
         SCHEDULER_BATCH_SIZE: Joi.number().min(1).max(200).default(20),
+        // Canva OAuth + MCP (fitur generator AI). Kosong = fitur generator nonaktif saat runtime.
+        CANVA_CLIENT_ID: Joi.string().allow('').optional(),
+        CANVA_CLIENT_SECRET: Joi.string().allow('').optional(),
+        CANVA_REDIRECT_URI: Joi.string().uri().allow('').optional(),
+        CANVA_MCP_URL: Joi.string().uri().default('https://api.canva.com/connect/v1/mcp'),
+        // AES-256-GCM 32-byte key untuk enkripsi Canva token + continuation token. 64 hex chars.
+        TOKEN_ENCRYPTION_KEY: Joi.string().pattern(/^[0-9a-fA-F]{64}$/).allow('').optional(),
+        // Gemini (prompt → DesignSpec). Kosong = fitur generator AI nonaktif.
+        GEMINI_API_KEY: Joi.string().allow('').optional(),
+        GEMINI_MODEL: Joi.string().default('gemini-2.5-flash'),
+        FRONTEND_URL: Joi.string().uri().default('http://localhost:5173'),
       }),
     }),
 
@@ -90,6 +104,9 @@ import { MonitoringModule } from './admin/monitoring/monitoring.module.js';
     FeatureFlagsModule,
     SystemSettingsModule,
     MonitoringModule,
+    CanvaModule,
+    GeminiModule,
+    GeneratorModule,
   ],
   controllers: [AppController],
 })
