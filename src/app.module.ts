@@ -30,6 +30,7 @@ import { CanvaModule } from './canva/canva.module.js';
 import { GeminiModule } from './gemini/gemini.module.js';
 import { GeneratorModule } from './generator/generator.module.js';
 import { StorageModule } from './storage/storage.module.js';
+import pg from 'pg';
 
 @Module({
   imports: [
@@ -117,6 +118,7 @@ import { StorageModule } from './storage/storage.module.js';
 
         return {
           type: 'postgres',
+          driver: pg,
           ...connection,
           ssl,
           autoLoadEntities: true,
