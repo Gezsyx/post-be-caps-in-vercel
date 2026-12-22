@@ -60,13 +60,27 @@ function rng(seed: number) {
 }
 
 async function main() {
+  const databaseUrl = process.env.DATABASE_URL?.trim();
+  const useSsl =
+    process.env.DB_SSL === 'true' ||
+    Boolean(databaseUrl && /[?&]sslmode=(require|verify-full|verify-ca)/i.test(databaseUrl));
+  const ssl = useSsl
+    ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false' }
+    : false;
+  const connection = databaseUrl
+    ? { url: databaseUrl }
+    : {
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT ?? 5432),
+        username: process.env.DB_USER,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_DATABASE,
+      };
+
   const dataSource = new DataSource({
     type: 'postgres',
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT ?? 5432),
-    username: process.env.DB_USER,
-    password: process.env.DB_PASSWORD,
-    database: process.env.DB_DATABASE,
+    ...connection,
+    ssl,
     entities: [
       User, Brand, SocialAccount, CanvaAccount, OauthToken, MediaAsset, Folder, GeneratedCaption,
       AiJob, PostSchedule, PostScheduleMedia, PublishedPost, AnalyticsSnapshot, Comment,

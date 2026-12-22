@@ -101,3 +101,22 @@ export class CreateFolderDto {
 }
 
 export class UpdateFolderDto extends PartialType(PickType(CreateFolderDto, ['name'] as const)) {}
+
+// Meminta presigned PUT URL agar Flutter dapat mengunggah file langsung ke Tencent COS
+// tanpa menyimpan kredensial COS di app dan tanpa terkena batas payload 4.5 MB Vercel.
+export class RequestUploadUrlDto {
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  filename: string;
+
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  mimeType: string;
+
+  @IsInt()
+  @Min(1)
+  @Max(MAX_BYTES)
+  size: number;
+}

@@ -1,13 +1,15 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import 'multer';
 import { MediaAsset } from './entities/media-asset.entity.js';
 import { Folder } from './entities/folder.entity.js';
-import { CreateMediaDto, ListMediaQueryDto } from './dto/create-media.dto.js';
+import { CreateMediaDto, ListMediaQueryDto, RequestUploadUrlDto } from './dto/create-media.dto.js';
 import { MediaOrigin, MediaType } from '../common/enums.js';
 import { MAX_IMAGE_BYTES } from '../common/constants.js';
 import { BrandsService } from '../brands/brands.service.js';
 import { ActivityLogsService } from '../activity-logs/activity-logs.service.js';
+import { CosStorageService } from '../storage/cos-storage.service.js';
 
 @Injectable()
 export class MediaService {
@@ -18,6 +20,7 @@ export class MediaService {
     private readonly folderRepository: Repository<Folder>,
     private readonly brandsService: BrandsService,
     private readonly activityLogs: ActivityLogsService,
+    private readonly cosStorage: CosStorageService,
   ) {}
 
   // "Library" di New Post; bisa difilter ke asalnya (mis. hasil AI = "From your creation")
@@ -77,6 +80,76 @@ export class MediaService {
     });
     // dimuat ulang agar url / thumbnailUrl terisi
     return await this.mediaRepository.findOneOrFail({ where: { id: saved.id } });
+  }
+
+  async createUploadUrl(brandId: string, userId: string, dto: RequestUploadUrlDto) {
+    await this.brandsService.findOwned(brandId, userId);
+    const isImage = dto.mimeType.startsWith('image/');
+    if (isImage && dto.size > MAX_IMAGE_BYTES) {
+      throw new BadRequestException('Ukuran gambar maksimal 10 MB');
+    }
+    const storageKey = this.cosStorage.buildStorageKey(brandId, dto.filename);
+    const signed = await this.cosStorage.getPresignedUploadUrl(storageKey);
+    return {
+      uploadUrl: signed.url,
+      method: 'PUT' as const,
+      storageKey: signed.key,
+      expiresIn: signed.expiresIn,
+      publicUrl: this.cosStorage.getPublicUrl(signed.key),
+    };
+  }
+
+  async uploadFile(
+    brandId: string,
+    userId: string,
+    file: Express.Multer.File,
+    options?: { origin?: MediaOrigin; folderId?: string },
+  ): Promise<MediaAsset> {
+    await this.brandsService.findOwned(brandId, userId);
+    if (!file?.buffer || file.buffer.length === 0) {
+      throw new BadRequestException('File wajib diunggah');
+    }
+    await this.assertFolder(brandId, options?.folderId);
+
+    const storageKey = this.cosStorage.buildStorageKey(brandId, file.originalname);
+    await this.cosStorage.putObject({
+      key: storageKey,
+      body: file.buffer,
+      contentType: file.mimetype,
+    });
+
+    const type = file.mimetype.startsWith('video/') ? MediaType.VIDEO : MediaType.IMAGE;
+    return await this.create(brandId, userId, {
+      storageKey,
+      filename: file.originalname.slice(0, 255),
+      mimeType: file.mimetype,
+      size: file.size,
+      type,
+      origin: options?.origin ?? MediaOrigin.GALLERY,
+      folderId: options?.folderId,
+    });
+  }
+
+  async createDownloadUrl(id: string, userId: string) {
+    const asset = await this.findOwned(id, userId);
+    const signed = await this.cosStorage.getPresignedDownloadUrl(asset.storageKey);
+    return {
+      downloadUrl: signed.url,
+      storageKey: signed.key,
+      expiresIn: signed.expiresIn,
+      filename: asset.filename,
+    };
+  }
+
+  async downloadFile(id: string, userId: string) {
+    const asset = await this.findOwned(id, userId);
+    const object = await this.cosStorage.getObject(asset.storageKey);
+    return {
+      body: object.body,
+      contentType: object.contentType ?? asset.mimeType,
+      contentLength: object.contentLength ?? object.body.length,
+      filename: asset.filename,
+    };
   }
 
   async move(id: string, userId: string, folderId: string | null): Promise<MediaAsset> {

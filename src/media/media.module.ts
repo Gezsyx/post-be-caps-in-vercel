@@ -4,12 +4,18 @@ import { MediaAsset } from './entities/media-asset.entity.js';
 import { Folder } from './entities/folder.entity.js';
 import { BrandsModule } from '../brands/brands.module.js';
 import { ActivityLogsModule } from '../activity-logs/activity-logs.module.js';
+import { StorageModule } from '../storage/storage.module.js';
 import { MediaController } from './media.controller.js';
 import { MediaService } from './media.service.js';
 import { FoldersService } from './folders.service.js';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([MediaAsset, Folder]), BrandsModule, ActivityLogsModule],
+  imports: [
+    TypeOrmModule.forFeature([MediaAsset, Folder]),
+    BrandsModule,
+    ActivityLogsModule,
+    StorageModule,
+  ],
   controllers: [MediaController],
   providers: [MediaService, FoldersService],
   exports: [MediaService],

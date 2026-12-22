@@ -15,15 +15,19 @@ import { DesignSpec } from './interfaces/design-spec.interface.js';
 @Injectable()
 export class GeminiService {
   private readonly logger = new Logger(GeminiService.name);
-  private readonly genAI: GoogleGenerativeAI;
+  private readonly genAI: GoogleGenerativeAI | null;
   private readonly modelName: string;
 
   constructor(config: ConfigService) {
-    this.genAI = new GoogleGenerativeAI(config.getOrThrow<string>('GEMINI_API_KEY'));
+    const apiKey = config.get<string>('GEMINI_API_KEY')?.trim();
+    this.genAI = apiKey ? new GoogleGenerativeAI(apiKey) : null;
     this.modelName = config.get<string>('GEMINI_MODEL') ?? 'gemini-2.5-flash';
   }
 
   async optimizePrompt(dto: OptimizePromptDto): Promise<DesignSpec> {
+    if (!this.genAI) {
+      throw new ServiceUnavailableException('GEMINI_API_KEY belum dikonfigurasi');
+    }
     const model = this.genAI.getGenerativeModel({
       model: this.modelName,
       generationConfig: { responseMimeType: 'application/json', temperature: 0.7 },

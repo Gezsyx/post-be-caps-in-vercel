@@ -41,7 +41,7 @@ export class CanvaMcpService {
     accessToken: string,
     operation: (client: Client) => Promise<T>,
   ): Promise<T> {
-    const url = this.config.getOrThrow<string>('CANVA_MCP_URL');
+    const url = this.config.get<string>('CANVA_MCP_URL') || 'https://api.canva.com/connect/v1/mcp';
     const client = new Client({ name: 'vibr-api-canva-generator', version: '1.0.0' });
     const transport = new StreamableHTTPClientTransport(new URL(url), {
       requestInit: { headers: { Authorization: `Bearer ${accessToken}` } },

@@ -3,6 +3,7 @@ import {
   Injectable,
   InternalServerErrorException,
   Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -40,9 +41,15 @@ export class CanvaOAuthService {
     @InjectRepository(CanvaConnection)
     private readonly connectionRepository: Repository<CanvaConnection>,
   ) {
-    this.clientId = config.getOrThrow<string>('CANVA_CLIENT_ID');
-    this.clientSecret = config.getOrThrow<string>('CANVA_CLIENT_SECRET');
-    this.redirectUri = config.getOrThrow<string>('CANVA_REDIRECT_URI');
+    this.clientId = config.get<string>('CANVA_CLIENT_ID') ?? '';
+    this.clientSecret = config.get<string>('CANVA_CLIENT_SECRET') ?? '';
+    this.redirectUri = config.get<string>('CANVA_REDIRECT_URI') ?? '';
+  }
+
+  private assertConfigured(): void {
+    if (!this.clientId || !this.clientSecret || !this.redirectUri) {
+      throw new ServiceUnavailableException('Canva OAuth belum dikonfigurasi');
+    }
   }
 
   private generatePKCE(): { verifier: string; challenge: string } {
@@ -74,6 +81,7 @@ export class CanvaOAuthService {
   }
 
   async createAuthorizationUrl(userId: string): Promise<{ url: string }> {
+    this.assertConfigured();
     const state = randomBytes(32).toString('hex');
     const { verifier, challenge } = this.generatePKCE();
 
@@ -108,6 +116,7 @@ export class CanvaOAuthService {
   }
 
   private async requestToken(data: Record<string, string>): Promise<CanvaTokenResponse> {
+    this.assertConfigured();
     const credentials = Buffer.from(`${this.clientId}:${this.clientSecret}`).toString('base64');
     try {
       const response = await axios.post<CanvaTokenResponse>(

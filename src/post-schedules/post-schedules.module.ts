@@ -10,6 +10,7 @@ import { CaptionsModule } from '../captions/captions.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { ActivityLogsModule } from '../activity-logs/activity-logs.module.js';
 import { PostSchedulesController } from './post-schedules.controller.js';
+import { InternalSchedulerController } from './internal-scheduler.controller.js';
 import { PostSchedulesService } from './post-schedules.service.js';
 import { PostSchedulesSchedulerService } from './post-schedules-scheduler.service.js';
 import { PlatformPublisher } from './publishers/platform-publisher.js';
@@ -23,7 +24,7 @@ import { MockPlatformPublisher } from './publishers/mock-platform.publisher.js';
     NotificationsModule,
     ActivityLogsModule,
   ],
-  controllers: [PostSchedulesController],
+  controllers: [PostSchedulesController, InternalSchedulerController],
   providers: [
     PostSchedulesService,
     PostSchedulesSchedulerService,
