@@ -8,6 +8,14 @@ type ExpressHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
 let cachedHandler: Promise<ExpressHandler> | null = null;
 
+import { createRequire } from 'node:module';
+const req = createRequire(import.meta.url);
+try {
+  console.log('TEST PG LOAD:', Object.keys(req('pg')));
+} catch (err) {
+  console.error('REAL PG ERROR:', err);
+}
+
 async function createHandler(): Promise<ExpressHandler> {
   const app = await NestFactory.create(AppModule);
   configureApp(app);
