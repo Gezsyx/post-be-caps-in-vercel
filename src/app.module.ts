@@ -1,6 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { createRequire } from 'node:module';
 import Joi from 'joi';
 import { AppController } from './app.controller.js';
 import { SimpleLoggerMiddleware } from './middlewares/simple-logger/simple-logger.middleware.js';
@@ -30,7 +31,9 @@ import { CanvaModule } from './canva/canva.module.js';
 import { GeminiModule } from './gemini/gemini.module.js';
 import { GeneratorModule } from './generator/generator.module.js';
 import { StorageModule } from './storage/storage.module.js';
-import pg from 'pg';
+
+const require = createRequire(import.meta.url);
+const pg = require('pg');
 
 @Module({
   imports: [
