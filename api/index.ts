@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import 'pg';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../dist/app.module.js';

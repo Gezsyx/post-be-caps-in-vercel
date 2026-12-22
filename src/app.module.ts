@@ -1,7 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { createRequire } from 'node:module';
 import Joi from 'joi';
 import { AppController } from './app.controller.js';
 import { SimpleLoggerMiddleware } from './middlewares/simple-logger/simple-logger.middleware.js';
@@ -31,9 +30,7 @@ import { CanvaModule } from './canva/canva.module.js';
 import { GeminiModule } from './gemini/gemini.module.js';
 import { GeneratorModule } from './generator/generator.module.js';
 import { StorageModule } from './storage/storage.module.js';
-
-const require = createRequire(import.meta.url);
-const pg = require('pg');
+import pg from 'pg';
 
 @Module({
   imports: [
@@ -41,7 +38,9 @@ const pg = require('pg');
       isGlobal: true,
       validationSchema: Joi.object({
         PORT: Joi.number().default(3000),
-        NODE_ENV: Joi.string().valid('development', 'production', 'test').default('development'),
+        NODE_ENV: Joi.string()
+          .valid('development', 'production', 'test')
+          .default('development'),
         DATABASE_URL: Joi.string().uri().allow('').optional(),
         DB_HOST: Joi.string().when('DATABASE_URL', {
           is: Joi.string().min(1).required(),
@@ -73,13 +72,19 @@ const pg = require('pg');
         // Web Client ID Google (audience untuk verifikasi ID token); kosong = login Google nonaktif
         GOOGLE_CLIENT_ID: Joi.string().allow('').optional(),
         // basis URL publik object storage; URL media = STORAGE_BASE_URL + storage_key
-        STORAGE_BASE_URL: Joi.string().uri().default('http://localhost:3000/files'),
+        STORAGE_BASE_URL: Joi.string()
+          .uri()
+          .default('http://localhost:3000/files'),
         // Tencent Cloud COS (kredensial hanya di sisi server, jangan dibundel ke Flutter)
         COS_SECRET_ID: Joi.string().allow('').optional(),
         COS_SECRET_KEY: Joi.string().allow('').optional(),
         COS_BUCKET: Joi.string().allow('').optional(),
         COS_REGION: Joi.string().allow('').optional(),
-        COS_URL_EXPIRES_SECONDS: Joi.number().integer().min(60).max(86400).default(900),
+        COS_URL_EXPIRES_SECONDS: Joi.number()
+          .integer()
+          .min(60)
+          .max(86400)
+          .default(900),
         // job yang mem-publish post terjadwal yang sudah jatuh tempo
         SCHEDULER_ENABLED: Joi.boolean().default(true),
         SCHEDULER_INTERVAL_MS: Joi.number().min(1000).default(30000),
@@ -89,9 +94,14 @@ const pg = require('pg');
         CANVA_CLIENT_SECRET: Joi.string().allow('').optional(),
         CANVA_REDIRECT_URI: Joi.string().uri().allow('').optional(),
         CANVA_OAUTH_SUCCESS_REDIRECT: Joi.string().allow('').optional(),
-        CANVA_MCP_URL: Joi.string().uri().default('https://api.canva.com/connect/v1/mcp'),
+        CANVA_MCP_URL: Joi.string()
+          .uri()
+          .default('https://api.canva.com/connect/v1/mcp'),
         // AES-256-GCM 32-byte key untuk enkripsi Canva token + continuation token. 64 hex chars.
-        TOKEN_ENCRYPTION_KEY: Joi.string().pattern(/^[0-9a-fA-F]{64}$/).allow('').optional(),
+        TOKEN_ENCRYPTION_KEY: Joi.string()
+          .pattern(/^[0-9a-fA-F]{64}$/)
+          .allow('')
+          .optional(),
         // Gemini (prompt → DesignSpec). Kosong = fitur generator AI nonaktif.
         GEMINI_API_KEY: Joi.string().allow('').optional(),
         GEMINI_MODEL: Joi.string().default('gemini-2.5-flash'),
@@ -103,12 +113,22 @@ const pg = require('pg');
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => {
         const databaseUrl = configService.get<string>('DATABASE_URL')?.trim();
+
         const useSsl =
           configService.get<boolean>('DB_SSL') ||
-          Boolean(databaseUrl && /[?&]sslmode=(require|verify-full|verify-ca)/i.test(databaseUrl));
+          Boolean(
+            databaseUrl &&
+            /[?&]sslmode=(require|verify-full|verify-ca)/i.test(databaseUrl),
+          );
+
         const ssl = useSsl
-          ? { rejectUnauthorized: configService.get<boolean>('DB_SSL_REJECT_UNAUTHORIZED') ?? true }
+          ? {
+              rejectUnauthorized:
+                configService.get<boolean>('DB_SSL_REJECT_UNAUTHORIZED') ??
+                true,
+            }
           : false;
+
         const connection = databaseUrl
           ? { url: databaseUrl }
           : {
@@ -120,13 +140,11 @@ const pg = require('pg');
             };
 
         return {
-          type: 'postgres',
+          type: 'postgres' as const,
           driver: pg,
           ...connection,
           ssl,
           autoLoadEntities: true,
-          // Hanya untuk development: tabel dibuat/diubah otomatis dari entity.
-          // Di production gunakan migration, jangan synchronize.
           synchronize: configService.get<string>('NODE_ENV') === 'development',
         };
       },
