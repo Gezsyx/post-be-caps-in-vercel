@@ -3,6 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../dist/app.module.js';
 import { configureApp } from '../dist/app.setup.js';
+import 'pg';
 
 type ExpressHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
