@@ -3,7 +3,10 @@
   "functions": {
     "api/index.ts": {
       "maxDuration": 60,
-      "includeFiles": "{dist/**,node_modules/{pg,pg-protocol,pg-types,pg-pool,pg-int8,postgres-array,postgres-bytea,postgres-date,postgres-interval,pg-connection-string,pg-cloudflare,split2,pgpass}/**}"
+      "includeFiles": [
+        "dist/**",
+        "node_modules/{pg,pg-protocol,pg-types,pg-pool,pg-int8,postgres-array,postgres-bytea,postgres-date,postgres-interval,pg-connection-string,pg-cloudflare,split2,pgpass}/**"
+      ]
     }
   },
   "rewrites": [
